@@ -6,6 +6,7 @@ import android.content.IntentFilter;
 import android.os.BatteryManager;
 import android.util.Log;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -13,6 +14,8 @@ import java.util.concurrent.ExecutionException;
 
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
+import de.danoeh.antennapod.model.feed.FeedMedia;
+import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
 import de.danoeh.antennapod.storage.database.DBReader;
@@ -39,6 +42,7 @@ public class AutomaticDownloadAlgorithm {
      */
     public Runnable autoDownloadUndownloadedItems(final Context context) {
         return () -> {
+            resetBrokenDownloads(context);
 
             // true if we should auto download based on network status
             boolean networkShouldAutoDl = NetworkUtils.isAutoDownloadAllowed();
@@ -118,6 +122,35 @@ public class AutomaticDownloadAlgorithm {
                 }
             }
         };
+    }
+
+    /**
+     * Episodes marked as downloaded whose file is missing or empty (an interrupted download can leave 0 bytes
+     * behind) are marked as not downloaded again, so that they can be downloaded (or streamed) again instead of
+     * failing to play.
+     */
+    static void resetBrokenDownloads(Context context) {
+        List<FeedItem> downloaded = DBReader.getEpisodes(0, Integer.MAX_VALUE,
+                new FeedItemFilter(FeedItemFilter.DOWNLOADED), SortOrder.DATE_NEW_OLD);
+        for (FeedItem item : downloaded) {
+            FeedMedia media = item.getMedia();
+            if (media == null || item.getFeed() == null || item.getFeed().isLocalFeed()
+                    || !media.localFileMissingOrEmpty()) {
+                continue;
+            }
+            Log.w(TAG, "Downloaded file missing or empty, resetting: " + media.getLocalFileUrl());
+            if (media.getLocalFileUrl() != null) {
+                //noinspection ResultOfMethodCallIgnored
+                new File(media.getLocalFileUrl()).delete();
+            }
+            media.setDownloaded(false, 0);
+            media.setLocalFileUrl(null);
+            try {
+                DBWriter.setMediaDownloadInformation(media).get();
+            } catch (InterruptedException | ExecutionException e) {
+                Log.e(TAG, Log.getStackTraceString(e));
+            }
+        }
     }
 
     /**

@@ -373,6 +373,18 @@ public class FeedMedia implements Playable {
         }
     }
 
+    /**
+     * True when the local file is gone or empty. An interrupted or preempted download can leave a 0-byte file
+     * behind while the episode is already marked as downloaded (fork: seen on a webdl/JW feed, 2026-12-07).
+     */
+    public boolean localFileMissingOrEmpty() {
+        if (localFileUrl == null) {
+            return true;
+        }
+        File f = new File(localFileUrl);
+        return !f.exists() || f.length() == 0;
+    }
+
     public long getId() {
         return id;
     }
