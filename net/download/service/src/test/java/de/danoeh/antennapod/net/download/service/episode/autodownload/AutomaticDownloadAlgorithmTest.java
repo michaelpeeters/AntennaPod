@@ -13,6 +13,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashSet;
@@ -36,6 +37,9 @@ import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.storage.preferences.UserPreferences.EnqueueLocation;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 
 @RunWith(RobolectricTestRunner.class)
@@ -91,6 +95,34 @@ public class AutomaticDownloadAlgorithmTest {
         }
         assertEquals(List.of("chapter 1", "chapter 2", "chapter 3"), queue);
         assertEquals(items.size(), downloadService.downloading.size());
+    }
+
+    @Test
+    public void emptyDownloadedFileIsResetAndDownloadedAgain() throws Exception {
+        List<FeedItem> items = saveFeedWithNewItems("daily text", "kept");
+        File dir = context.getCacheDir();
+        File empty = new File(dir, "empty.mp3");
+        empty.createNewFile();
+        File good = new File(dir, "good.mp3");
+        java.nio.file.Files.write(good.toPath(), new byte[] {1, 2, 3});
+        markDownloaded(items.get(0), empty);
+        markDownloaded(items.get(1), good);
+
+        new AutomaticDownloadAlgorithm().autoDownloadUndownloadedItems(context).run();
+
+        FeedMedia reset = DBReader.getFeedMedia(items.get(0).getMedia().getId());
+        assertFalse(reset.isDownloaded());
+        assertNull(reset.getLocalFileUrl());
+        assertFalse(empty.exists());
+        assertTrue(DBReader.getFeedMedia(items.get(1).getMedia().getId()).isDownloaded());
+        assertEquals(Set.of("http://example.com/daily text"), downloadService.downloading);
+    }
+
+    private void markDownloaded(FeedItem item, File file) throws Exception {
+        FeedMedia media = item.getMedia();
+        media.setLocalFileUrl(file.getAbsolutePath());
+        media.setDownloaded(true, System.currentTimeMillis());
+        DBWriter.setMediaDownloadInformation(media).get();
     }
 
     private List<FeedItem> saveFeedWithNewItems(String... titles) {

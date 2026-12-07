@@ -235,6 +235,20 @@ A change can be both at once: proposed upstream on its own branch/PR *and* cherr
   episode to `PlaybackPreferences` before the database update, so the delete no longer matches
   the currently playing episode. Verified on the phone 2026-11-19 (several short auto-delete
   episodes in a row kept playing). Not proposed upstream.
+- **Empty (0-byte) downloaded episodes are recovered** (from `fix-empty-download`, 2026-12-07):
+  the JW daily text of 2026-12-07 was marked downloaded but its file was 0 bytes, so it could
+  not be played. The phone was switching networks (VPN, Wi-Fi, mobile) during the 04:55
+  refresh, and nginx logged two GETs for the file one second apart (128 KB, then the whole file).
+  Likely cause: WorkManager stopped the download worker on the network change and ran it again.
+  A stopped run returns `success`, and a later run's `performDownload` recreates the destination
+  file (`createNewFile`, `delete`/`createNewFile` in `HttpDownloader`) after another run had
+  already finished and marked the episode downloaded. Logcat from that time was gone, so the
+  exact order is inferred. Three changes: (1) `EpisodeDownloadWorker` does nothing for an
+  episode that is already downloaded to a non-empty file; (2) every auto-download run first
+  resets downloaded episodes whose file is missing or empty
+  (`AutomaticDownloadAlgorithm.resetBrokenDownloads`), so they get downloaded again; (3) Play on
+  an empty file acts like a missing file and starts the download again. No upstream issue found
+  for empty downloads. Not proposed upstream.
 
 ## Investigation notes: the buffer freeze fix
 

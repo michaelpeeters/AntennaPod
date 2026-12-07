@@ -60,6 +60,12 @@ public class EpisodeDownloadWorker extends Worker {
         if (media == null) {
             return Result.failure();
         }
+        if (media.isDownloaded() && !media.localFileMissingOrEmpty()) {
+            // A rescheduled run (the worker was stopped, e.g. on a network change) of an episode that another
+            // run already finished: re-running would truncate the finished file.
+            Log.d(TAG, "Already downloaded, not downloading again: " + media.getDownloadUrl());
+            return Result.success();
+        }
 
         DownloadRequest request = DownloadRequestCreator.create(media).build();
         Thread progressUpdaterThread = new Thread() {

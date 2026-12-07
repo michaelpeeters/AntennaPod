@@ -13,6 +13,7 @@ import de.danoeh.antennapod.event.MessageEvent;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.playback.MediaType;
+import de.danoeh.antennapod.net.download.serviceinterface.DownloadServiceInterface;
 import org.greenrobot.eventbus.EventBus;
 
 import java.util.Collections;
@@ -42,13 +43,18 @@ public class PlayActionButton extends ItemActionButton {
         if (media == null) {
             return;
         }
-        if (!media.fileExists()) {
-            Log.i(TAG, "Missing episode. Will update the database now.");
+        if (media.localFileMissingOrEmpty()) {
+            Log.i(TAG, "Missing or empty episode file. Will update the database now.");
+            if (media.getLocalFileUrl() != null) {
+                //noinspection ResultOfMethodCallIgnored
+                new java.io.File(media.getLocalFileUrl()).delete();
+            }
             media.setDownloaded(false, 0);
             media.setLocalFileUrl(null);
             DBWriter.setMediaDownloadInformation(media);
             EventBus.getDefault().post(new FeedItemEvent(Collections.singletonList(media.getItem()), false));
             EventBus.getDefault().post(new MessageEvent(context.getString(R.string.error_file_not_found)));
+            DownloadServiceInterface.get().download(context, item); // fetch it again (respects network settings)
             return;
         }
         new PlaybackServiceStarter(context, media)
