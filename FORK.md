@@ -97,6 +97,15 @@ A change can be both at once: proposed upstream on its own branch/PR *and* cherr
   sync `FLAG_KEEP_SCREEN_ON` with `mediaController.isPlaying()` when the controller reattaches
   in `onStart`, and reapply `setupFullScreenMode()` in `onResume`. Not proposed upstream yet
   (see Questions for review).
+- **Restart playback when opening video player with an empty session** (fork-only, from
+  `resume-stale-video-session`, cherry-picked 2026-11-19): if the app process is killed and
+  restarted (e.g. by a system WebView update) while an episode was playing,
+  `Media3PlaybackService` comes back with no media loaded, but `PlaybackPreferences` still
+  reports the old episode as playing, so the mini-player still shows it. Tapping it to open
+  `Media3VideoPlayerActivity` just attached a `MediaController` to the empty session, which
+  never scheduled any work and hung forever with no error or buffering indicator. Fix: fall back
+  to `PlaybackServiceStarter` (used elsewhere for the same resume-if-needed case) when the
+  controller has no current media item. Not proposed upstream yet.
 
 - **Buffer duration follow-ups** (cherry-picked from `buffer-control-followups`), two
   refinements on top of the buffer size/duration mismatch fix above:
