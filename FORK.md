@@ -41,7 +41,8 @@ matter what changed inside the APK — confirmed the hard way (2026-08-25): a re
 built and uploaded, but Obtainium kept reporting "Installed / Latest" because the tag/release
 identity never changed. `app/build.gradle`'s `versionCode`/`versionName` are also static
 across all commits, so CI additionally bumps `versionCode` per build (base + `run_number`,
-patched only in the workflow, never committed) as a secondary signal.
+patched only in the workflow, never committed) as a secondary signal. The base is read from
+`app/build.gradle`, and the build fails if it can't be bumped.
 
 The APK is signed with a persistent debug keystore stored as the `FORK_DEBUG_KEYSTORE_B64`
 repo secret (base64), restored to `~/.android/debug.keystore` before the build — the same

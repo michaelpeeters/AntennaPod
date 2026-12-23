@@ -74,7 +74,13 @@ jobs:
           # versionCode is static in app/build.gradle, so Obtainium (which
           # compares versionCode) never sees fork-latest as a new version.
           # Give this build a unique, monotonically increasing one.
-          sed -i "s/versionCode 3120195/versionCode $((3120195 + GITHUB_RUN_NUMBER))/" app/build.gradle
+          # Read the base from the file: upstream changes it with every release.
+          BASE=$(sed -nE 's/^ *versionCode ([0-9]+)$/\1/p' app/build.gradle)
+          [[ "$BASE" =~ ^[0-9]+$ ]] || { echo "::error::no single versionCode in app/build.gradle"; exit 1; }
+          NEW=$((BASE + GITHUB_RUN_NUMBER))
+          sed -i -E "s/^( *versionCode )$BASE$/\1$NEW/" app/build.gradle
+          grep -qE "^ *versionCode $NEW$" app/build.gradle
+          echo "versionCode $BASE -> $NEW"
         env:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
       - name: Restore debug keystore
